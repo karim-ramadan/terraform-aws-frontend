@@ -5,17 +5,25 @@ variable "s3_bucket_name" {
 
 variable "website_artifacts_path" {
   type        = string
-  description = "Local path to the built website (e.g. dist/) uploaded to the bucket"
+  default     = null
+  description = "Local path to the built website (e.g. dist/) uploaded to the bucket. null: the module manages no objects and the caller uploads them (e.g. when the build needs outputs of the same apply)"
 }
 
 variable "domain_to_certificate" {
   type        = string
-  description = "The domain name the website is served on; an SSL certificate is issued for it"
+  default     = null
+  description = "The domain name the website is served on; an SSL certificate is issued for it. null serves the site on the distribution's *.cloudfront.net domain only (no certificate or DNS records)"
 }
 
 variable "top_level_domain" {
   type        = string
-  description = "The Route53 hosted zone (TLD) associated with domain_to_certificate"
+  default     = null
+  description = "The Route53 hosted zone (TLD) associated with domain_to_certificate. Required with domain_to_certificate"
+
+  validation {
+    condition     = var.domain_to_certificate == null || var.top_level_domain != null
+    error_message = "top_level_domain is required when domain_to_certificate is set."
+  }
 }
 
 variable "price_class" {

@@ -13,7 +13,8 @@ resource "aws_s3_bucket_public_access_block" "this" {
 }
 
 locals {
-  website_files = fileset(var.website_artifacts_path, "**/*")
+  # null: the caller uploads the files itself (e.g. aws s3 sync after the build)
+  website_files = var.website_artifacts_path == null ? toset([]) : fileset(var.website_artifacts_path, "**/*")
 
   # HTML must be revalidated so a deploy is picked up at once; fingerprinted
   # build output never changes under the same name and can be cached forever

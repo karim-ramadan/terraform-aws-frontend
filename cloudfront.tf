@@ -1,6 +1,7 @@
 # Alias records (not a CNAME) so the module also works on a zone apex, and so IPv6 clients get an AAAA
 resource "aws_route53_record" "cloudfront_a" {
-  zone_id = data.aws_route53_zone.this.zone_id
+  count   = local.custom_domain ? 1 : 0
+  zone_id = data.aws_route53_zone.this[0].zone_id
   name    = var.domain_to_certificate
   type    = "A"
 
@@ -18,8 +19,15 @@ moved {
   to   = aws_route53_record.cloudfront_a
 }
 
+# v1.1.0 always created the records; the domain is now optional (chained after the move above)
+moved {
+  from = aws_route53_record.cloudfront_a
+  to   = aws_route53_record.cloudfront_a[0]
+}
+
 resource "aws_route53_record" "cloudfront_aaaa" {
-  zone_id = data.aws_route53_zone.this.zone_id
+  count   = local.custom_domain ? 1 : 0
+  zone_id = data.aws_route53_zone.this[0].zone_id
   name    = var.domain_to_certificate
   type    = "AAAA"
 
@@ -31,6 +39,11 @@ resource "aws_route53_record" "cloudfront_aaaa" {
 
   # Route53 rejects an AAAA next to a CNAME: wait until the A replaced the v1.0.0 CNAME
   depends_on = [aws_route53_record.cloudfront_a]
+}
+
+moved {
+  from = aws_route53_record.cloudfront_aaaa
+  to   = aws_route53_record.cloudfront_aaaa[0]
 }
 
 resource "aws_cloudfront_origin_access_control" "this" {
@@ -61,15 +74,18 @@ resource "aws_cloudfront_distribution" "this" {
     }
   }
 
+  # Without a domain: the *.cloudfront.net certificate, whose TLS policy CloudFront fixes
+  # itself (minimum_protocol_version can only be set with a custom certificate)
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate_validation.this.certificate_arn
-    ssl_support_method       = "sni-only"
-    minimum_protocol_version = var.minimum_protocol_version
+    cloudfront_default_certificate = !local.custom_domain
+    acm_certificate_arn            = local.custom_domain ? aws_acm_certificate_validation.this[0].certificate_arn : null
+    ssl_support_method             = local.custom_domain ? "sni-only" : null
+    minimum_protocol_version       = local.custom_domain ? var.minimum_protocol_version : null
   }
 
   default_root_object = "index.html"
 
-  aliases = [var.domain_to_certificate]
+  aliases = local.custom_domain ? [var.domain_to_certificate] : []
 
   default_cache_behavior {
     target_origin_id           = aws_s3_bucket.this.bucket_regional_domain_name
