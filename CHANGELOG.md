@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.0
+
+### Added
+
+- The custom domain is optional: `domain_to_certificate` and `top_level_domain` default to `null`, which skips the ACM certificate, its validation records and the Route53 `A`/`AAAA` records. CloudFront then serves its `*.cloudfront.net` domain with its default certificate (`minimum_protocol_version` applies to custom domains only). `top_level_domain` is required when `domain_to_certificate` is set.
+- `website_artifacts_path` is optional: `null` makes the module manage no objects, so the caller can upload the build itself (e.g. when the build needs an output of the same apply). See the README for `aws s3 sync` commands that match the module's `Cache-Control`.
+- Output `website_url`: `https://` plus the custom domain, or the `cloudfront.net` domain.
+
+### Upgrading
+
+No change for callers that set a domain and a path. The domain resources moved to `[0]` addresses; `moved` blocks (chained after v1.1.0's CNAME move) carry the state over, so the plan shows no replacement.
+
 ## v1.1.0
 
 No input or output was removed, but several defaults change what gets deployed. Review the plan when upgrading.
